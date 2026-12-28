@@ -1,0 +1,10 @@
+{
+  "name": "museokartta",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "paivita": "node tools/paivita.mjs",
+    "stamp": "node tools/stamp.mjs"
+  }
+}
