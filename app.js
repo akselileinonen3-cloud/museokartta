@@ -21,9 +21,9 @@ function tallenna() {
   try { localStorage.setItem(AVAIN, JSON.stringify(omat)); } catch { ilmoita('Merkintää ei voitu tallentaa tähän selaimeen.'); }
 }
 let ajastin;
-function ilmoita(teksti) {
-  const e = $('#ilmoitus'); e.textContent = teksti; e.classList.add('nakyy');
-  clearTimeout(ajastin); ajastin = setTimeout(() => e.classList.remove('nakyy'), 3500);
+function ilmoita(teksti, kesto = 3500) {
+  const e = $('#ilmoitus'); if (teksti) e.textContent = teksti; e.classList.toggle('nakyy', !!teksti);
+  clearTimeout(ajastin); ajastin = setTimeout(() => e.classList.remove('nakyy'), kesto);
 }
 
 // --- Kartta ---
@@ -99,14 +99,28 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('#yla')) $
 
 // --- Oma sijainti ---
 let oma;
-const paikanna = () => new Promise(ok => {
-  if (!navigator.geolocation) { ilmoita('Selain ei tue paikannusta.'); return ok(false); }
-  navigator.geolocation.getCurrentPosition(p => {
-    sijainti = [p.coords.latitude, p.coords.longitude];
-    oma ??= L.marker(sijainti, { icon: L.divIcon({ className: 'oma', iconSize: [18, 18] }), interactive: false, keyboard: false }).addTo(kartta);
-    oma.setLatLng(sijainti); ok(true);
-  }, () => { ilmoita('Sijaintia ei saatu. Salli paikannus puhelimen asetuksista.'); ok(false); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+/** Yksi sijaintihaku. Palauttaa sijainnin tai virheen tunnuksen (1 lupa puuttuu, 2 ei saatavilla, 3 aika loppui, 4 ei vastausta). */
+const kysySijainti = asetukset => new Promise(ok => {
+  const vahti = setTimeout(ok, asetukset.timeout + 15000, { virhe: 4 }); // Puhelin ei aina vastaa lainkaan.
+  navigator.geolocation.getCurrentPosition(p => { clearTimeout(vahti); ok({ kohta: [p.coords.latitude, p.coords.longitude] }); }, e => { clearTimeout(vahti); ok({ virhe: e.code }); }, asetukset);
 });
+let haku = null;
+const paikanna = () => haku ??= (async () => {
+  if (!navigator.geolocation) { ilmoita('Selain ei tue paikannusta.'); return false; }
+  $('#paikanna').setAttribute('aria-busy', 'true'); ilmoita('Haetaan sijaintia…', 60000);
+  // Karkea sijainti tulee nopeasti myös sisällä. Tarkkaa GPS:ää kokeillaan vasta, jos se ei onnistu.
+  let t = await kysySijainti({ enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+  if (t.virhe === 2 || t.virhe === 3) t = await kysySijainti({ enableHighAccuracy: true, timeout: 20000, maximumAge: 300000 });
+  $('#paikanna').removeAttribute('aria-busy');
+  if (t.virhe === 1) { ilmoita('', 0); $('#lupaohje').showModal(); return false; }
+  if (t.virhe) { ilmoita(t.virhe === 4 ? 'Puhelin ei vastannut sijaintihakuun. Sulje sovellus ja yritä uudelleen.' : `Sijaintia ei löytynyt. Yritä hetken päästä uudelleen. (Virhe ${t.virhe})`, 8000); return false; }
+  ilmoita('', 0);
+  sijainti = t.kohta;
+  oma ??= L.marker(sijainti, { icon: L.divIcon({ className: 'oma', iconSize: [18, 18] }), interactive: false, keyboard: false }).addTo(kartta);
+  oma.setLatLng(sijainti);
+  return true;
+})().finally(() => { haku = null; });
+$('#lupaohje button').addEventListener('click', () => $('#lupaohje').close());
 $('#paikanna').addEventListener('click', async () => { if (await paikanna()) kartta.setView(sijainti, Math.max(kartta.getZoom(), 12)); });
 
 // --- Luettelo ja omat ---

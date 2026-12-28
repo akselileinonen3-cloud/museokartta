@@ -1,5 +1,5 @@
 // Pitää sovelluksen puhelimessa, jotta se avautuu ilman yhteyttä. Karttapohja ja kuvat vaativat verkon.
-const VERSIO = '64b2e4a73286'; // `npm run stamp` asettaa tämän. Uusi arvo saa puhelimet hakemaan uudet tiedostot.
+const VERSIO = '7edd2db832ff'; // `npm run stamp` asettaa tämän. Uusi arvo saa puhelimet hakemaan uudet tiedostot.
 const KUORI = `kuori-${VERSIO}`;
 const TIEDOSTOT = ['./', 'app.js', 'logic.js', 'style.css', 'museot.json', 'manifest.webmanifest', 'icons/180.png', 'icons/192.png', 'vendor/leaflet.js', 'vendor/leaflet.css', 'vendor/leaflet.markercluster.js', 'vendor/MarkerCluster.css'];
 
